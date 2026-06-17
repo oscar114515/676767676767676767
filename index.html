@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投票 · 評評理</title>
+    <!-- Firebase SDK (compat 版本，與您現有配置相容) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html,
+        body {
+            width: 100%;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #f7f9fc 0%, #eef2f6 100%);
+            font-family: 'Segoe UI', '微軟正黑體', 'PingFang TC', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+        .card {
+            max-width: 720px;
+            width: 100%;
+            background: transparent;
+            border-radius: 2.8rem;
+            padding: 2.8rem 2.5rem;
+            text-align: center;
+        }
+        .story-headline {
+            font-size: clamp(1.8rem, 6vw, 2.8rem);
+            font-weight: 600;
+            color: #1e293b;
+            letter-spacing: 0.02em;
+            line-height: 1.4;
+            margin-bottom: 0.5rem;
+        }
+        .story-body {
+            font-size: clamp(1.15rem, 3.2vw, 1.6rem);
+            font-weight: 450;
+            color: #1e293b;
+            background: rgba(241, 245, 249, 0.5);
+            padding: 1.6rem 2rem;
+            border-radius: 2rem;
+            width: 100%;
+            line-height: 1.7;
+            text-align: left;
+            border-left: 4px solid #94a3b8;
+            margin: 0.8rem 0 1.2rem 0;
+        }
+        .appeal {
+            font-size: clamp(1.3rem, 3vw, 1.9rem);
+            font-weight: 600;
+            color: #b91c1c;
+            background: rgba(220, 38, 38, 0.06);
+            padding: 0.5rem 1.8rem;
+            border-radius: 60px;
+            display: inline-block;
+            border: 1px solid rgba(185, 28, 28, 0.15);
+            margin-bottom: 1.8rem;
+        }
+        .divider {
+            width: 70px;
+            height: 3px;
+            background: linear-gradient(90deg, #b0bcca, #d7dfe8);
+            border-radius: 6px;
+            margin: 0.2rem auto 0.5rem auto;
+        }
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            width: 100%;
+            margin: 0.5rem 0 1.2rem 0;
+        }
+        .btn {
+            flex: 1 1 200px;
+            min-width: 160px;
+            padding: 0.9rem 1.2rem;
+            border: none;
+            border-radius: 60px;
+            font-size: clamp(1rem, 2vw, 1.25rem);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+        .btn-success {
+            background: #dbeafe;
+            color: #1e4b8a;
+            border: 1px solid rgba(37, 99, 235, 0.25);
+        }
+        .btn-success:hover {
+            background: #bfdbfe;
+            transform: translateY(-2px);
+        }
+        .btn-danger {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid rgba(220, 38, 38, 0.25);
+        }
+        .btn-danger:hover {
+            background: #fecaca;
+            transform: translateY(-2px);
+        }
+        .feedback-area {
+            width: 100%;
+            min-height: 4.5rem;
+            margin-top: 0.2rem;
+        }
+        .feedback-message {
+            padding: 0.9rem 1.5rem;
+            border-radius: 60px;
+            font-size: clamp(1rem, 2.2vw, 1.2rem);
+            font-weight: 500;
+            opacity: 0;
+            transform: translateY(-8px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            visibility: hidden;
+            display: inline-block;
+        }
+        .feedback-message.show {
+            opacity: 1;
+            transform: translateY(0);
+            visibility: visible;
+        }
+        .feedback-message.success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid rgba(22, 101, 52, 0.2);
+        }
+        .feedback-message.error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid rgba(153, 27, 27, 0.2);
+        }
+        #ban-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 9999;
+            background: transparent;
+        }
+        #ban-overlay .ban-top-left {
+            position: absolute;
+            top: 1.5rem;
+            left: 1.5rem;
+        }
+        #ban-overlay h1 {
+            margin: 0;
+            padding: 0;
+            font-size: clamp(2rem, 4vw, 3rem);
+            color: #1e293b;
+            font-weight: 600;
+        }
+        .btn-return {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            width: 18px;
+            height: 18px;
+            background: #dce2ec;
+            border: none;
+            border-radius: 2px;
+            padding: 0;
+            cursor: pointer;
+            transition: background 0.25s ease;
+            opacity: 0.4;
+        }
+        .btn-return:hover {
+            background: #cbd5e1;
+            opacity: 0.7;
+        }
+        .footer-credit {
+            margin-top: 0.8rem;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            border-top: 1px dashed #dce2ec;
+            padding-top: 0.8rem;
+            width: 80%;
+            margin-left: auto;
+            margin-right: auto;
+            opacity: 0.6;
+        }
+        #adminPanel {
+            display: none;
+            background: #0f172a;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        #adminPanel.active {
+            display: block;
+        }
+        .admin-container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .admin-header h1 {
+            color: #60a5fa;
+            font-size: 1.8rem;
+        }
+        .admin-header .badge {
+            background: #22c55e;
+            color: #0f172a;
+            padding: 0.2rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .admin-header .stats {
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+        .admin-header .back-btn {
+            background: #334155;
+            color: #e2e8f0;
+            border: none;
+            padding: 0.4rem 1.2rem;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+        .admin-header .back-btn:hover {
+            background: #475569;
+        }
+        .admin-table-wrap {
+            background: #1e293b;
+            border-radius: 1.5rem;
+            overflow: auto;
+            border: 1px solid #334155;
+            max-height: 70vh;
+        }
+        .admin-table {
+            width: 100%;
+            border-collapse: collapse;
+            color: #e2e8f0;
+            font-size: 0.85rem;
+        }
+        .admin-table th {
+            background: #0f172a;
+            padding: 0.8rem 1rem;
+            text-align: left;
+            color: #94a3b8;
+            font-weight: 500;
+            border-bottom: 2px solid #334155;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .admin-table td {
+            padding: 0.7rem 1rem;
+            border-bottom: 1px solid #1e293b;
+            word-break: break-all;
+            vertical-align: top;
+        }
+        .admin-table tr:hover td {
+            background: #26334d;
+        }
+        .admin-table .addr-cell {
+            color: #34d399;
+            font-weight: 500;
+        }
+        .admin-table .ip-cell {
+            color: #fbbf24;
+            font-family: 'Courier New', monospace;
+        }
+        .admin-table .time-cell {
+            color: #94a3b8;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+        .admin-table .empty-row td {
+            text-align: center;
+            color: #475569;
+            padding: 3rem 0;
+        }
+        .admin-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .admin-actions button {
+            background: #334155;
+            color: #e2e8f0;
+            border: none;
+            padding: 0.5rem 1.5rem;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+        .admin-actions button:hover {
+            background: #475569;
+        }
+        .admin-actions button.danger {
+            background: #7f1d1d;
+            color: #fca5a5;
+        }
+        .admin-actions button.danger:hover {
+            background: #991b1b;
+        }
+        .admin-actions button.success {
+            background: #065f46;
+            color: #6ee7b7;
+        }
+        .admin-actions button.success:hover {
+            background: #047857;
+        }
+        .admin-log {
+            margin-top: 1.5rem;
+            background: #0f172a;
+            padding: 1rem;
+            border-radius: 1rem;
+            max-height: 150px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+        .admin-log .log-entry {
+            padding: 0.2rem 0;
+            border-bottom: 1px solid #1e293b;
+        }
+        .admin-log .log-entry .time {
+            color: #475569;
+        }
+        .admin-log .log-entry .msg.green {
+            color: #34d399;
+        }
+        .admin-log .log-entry .msg.red {
+            color: #f87171;
+        }
+        .admin-log .log-entry .msg.yellow {
+            color: #fbbf24;
+        }
+        @media (max-width: 600px) {
+            .admin-table {
+                font-size: 0.7rem;
+            }
+            .admin-table th,
+            .admin-table td {
+                padding: 0.4rem 0.5rem;
+            }
+            .admin-header h1 {
+                font-size: 1.3rem;
+            }
+            #adminPanel {
+                padding: 1rem;
+            }
+            .card {
+                padding: 1.8rem 1.2rem;
+            }
+            .btn {
+                flex: 1 1 140px;
+                min-width: 120px;
+                padding: 0.7rem 0.8rem;
+            }
+            .btn-return {
+                width: 14px;
+                height: 14px;
+                bottom: 1rem;
+                right: 1rem;
+                opacity: 0.3;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 404 遮罩 -->
+    <div id="ban-overlay">
+        <div class="ban-top-left">
+            <h1>404</h1>
+        </div>
+        <button class="btn-return" onclick="removeBan()" aria-label="返回"></button>
+    </div>
+
+    <!-- 前台 -->
+    <div id="frontend">
+        <div class="card" id="mainCard">
+            <div class="text-content">
+                <div class="story-headline">今天 · 放學路上</div>
+                <div class="divider"></div>
+                <div class="story-body">
+                    叮叮車放學我叫他不要跟著他本來自行隊派我前面我叫他不要跟著我他說我刻意說他大家幫我評評理！ 放學後有到處說我偷他零食 我算了一算就是有幾次我請他的 他還欠我錢
+                </div>
+                <div class="appeal">大家幫我評評理</div>
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="handleCorrect()">
+                        👍 覺得梁喆做得沒有錯
+                    </button>
+                    <button class="btn btn-danger" onclick="handleWrong()">
+                        ⚠️ 有錯
+                    </button>
+                </div>
+                <div class="feedback-area">
+                    <div id="feedbackMessage" class="feedback-message"></div>
+                </div>
+                <div style="height:0.5rem;"></div>
+                <div class="footer-credit">—by html javasp—</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 後台 -->
+    <div id="adminPanel">
+        <div class="admin-container">
+            <div class="admin-header">
+                <div>
+                    <h1>📍 位置接收器</h1>
+                    <span class="badge">管理員後台</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+                    <span class="stats">已記錄 <span id="recordCount">0</span> 筆</span>
+                    <button class="back-btn" onclick="exitAdmin()">🏠 返回前台</button>
+                </div>
+            </div>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th style="width:45px;">#</th>
+                            <th style="min-width:150px;">位置（中文地址）</th>
+                            <th style="min-width:120px;">IP 地址</th>
+                            <th style="min-width:150px;">接收時間</th>
+                            <th>User Agent</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        <tr class="empty-row">
+                            <td colspan="5">尚無位置資料</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="admin-actions">
+                <button class="success" onclick="exportData()">📥 匯出 JSON</button>
+                <button class="danger" onclick="clearData()">🗑️ 清除所有資料</button>
+                <button onclick="refreshData()">🔄 重新整理</button>
+            </div>
+            <div class="admin-log" id="adminLog">
+                <div class="log-entry">
+                    <span class="time">[系統]</span>
+                    <span class="msg green">✅ 管理員後台已啟動</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 🔥 您的 Firebase 配置（已填入）
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBvkod2J4cUEddKlEuQ0xNbsV_ZR7yz5xg",
+            authDomain: "project-8458920073903239704.firebaseapp.com",
+            databaseURL: "https://project-8458920073903239704-default-rtdb.firebaseio.com",
+            projectId: "project-8458920073903239704",
+            storageBucket: "project-8458920073903239704.firebasestorage.app",
+            messagingSenderId: "860630760129",
+            appId: "1:860630760129:web:0142cf2705d808aac67240"
+        };
+
+        // 初始化 Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const locationsRef = database.ref('locations');
+
+        // ============================================================
+        // 全域
+        // ============================================================
+        const CORRECT_CLICK_KEY = 'correctClickCount';
+        const BAN_KEY = 'banned';
+        let clickCount = parseInt(localStorage.getItem(CORRECT_CLICK_KEY)) || 0;
+
+        function resetCounter() {
+            clickCount = 0;
+            localStorage.setItem(CORRECT_CLICK_KEY, '0');
+        }
+
+        // ============================================================
+        // 按鈕事件
+        // ============================================================
+        function handleCorrect() {
+            if (document.getElementById('adminPanel').classList.contains('active')) return;
+
+            const msgEl = document.getElementById('feedbackMessage');
+            msgEl.classList.remove('success', 'error', 'show');
+
+            clickCount++;
+            localStorage.setItem(CORRECT_CLICK_KEY, String(clickCount));
+
+            msgEl.textContent = '✅ 你的建議發送成功';
+            msgEl.classList.add('success');
+            requestAnimationFrame(() => {
+                msgEl.classList.add('show');
+            });
+
+            if (clickCount >= 20) {
+                resetCounter();
+                setTimeout(() => {
+                    enterAdmin();
+                }, 400);
+            }
+        }
+
+        function handleWrong() {
+            const msgEl = document.getElementById('feedbackMessage');
+            msgEl.classList.remove('success', 'error', 'show');
+
+            if (clickCount > 0) resetCounter();
+
+            msgEl.textContent = '❌ 請檢查wi-fi 網絡連線 失敗';
+            msgEl.classList.add('error');
+            requestAnimationFrame(() => {
+                msgEl.classList.add('show');
+            });
+
+            localStorage.setItem(BAN_KEY, 'true');
+            document.getElementById('ban-overlay').style.display = 'block';
+            document.getElementById('mainCard').style.display = 'none';
+        }
+
+        // ============================================================
+        // 進入 / 退出 後台
+        // ============================================================
+        function enterAdmin() {
+            document.getElementById('adminPanel').classList.add('active');
+            document.getElementById('frontend').classList.remove('active');
+            loadFromFirebase();
+            addAdminLog('🔓 管理員已登入', 'success');
+        }
+
+        function exitAdmin() {
+            document.getElementById('adminPanel').classList.remove('active');
+            document.getElementById('frontend').classList.add('active');
+            resetCounter();
+            const msgEl = document.getElementById('feedbackMessage');
+            msgEl.classList.remove('show', 'success', 'error');
+        }
+
+        // ============================================================
+        // Firebase 讀寫
+        // ============================================================
+        function loadFromFirebase() {
+            locationsRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    const records = Object.values(data);
+                    records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    renderAdminTable(records);
+                    document.getElementById('recordCount').textContent = records.length;
+                    addAdminLog(`📥 已同步 ${records.length} 筆資料`, 'success');
+                } else {
+                    renderAdminTable([]);
+                    document.getElementById('recordCount').textContent = 0;
+                }
+            });
+        }
+
+        function uploadLocation(record) {
+            locationsRef.push(record)
+                .then(() => console.log('✅ 已上傳 Firebase'))
+                .catch(err => console.error('❌ 上傳失敗', err));
+        }
+
+        // ============================================================
+        // 後台表格渲染
+        // ============================================================
+        function renderAdminTable(records) {
+            const tbody = document.getElementById('adminTableBody');
+            if (!records || records.length === 0) {
+                tbody.innerHTML = `<tr class="empty-row"><td colspan="5">尚無位置資料</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = records.map((r, i) => `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td class="addr-cell">${r.address || r.latitude + ', ' + r.longitude || '—'}</td>
+                        <td class="ip-cell">${r.ip || '—'}</td>
+                        <td class="time-cell">${r.timestamp ? new Date(r.timestamp).toLocaleString('zh-Hant') : '—'}</td>
+                        <td style="font-size:0.7rem;color:#94a3b8;max-width:200px;word-break:break-all;">${r.userAgent ? r.userAgent.substring(0, 60) + (r.userAgent.length > 60 ? '...' : '') : '—'}</td>
+                    </tr>
+                `).join('');
+        }
+
+        // ============================================================
+        // 輔助功能（IP、地名）
+        // ============================================================
+        function getClientIP() {
+            return fetch('https://api.ipify.org?format=json')
+                .then(res => res.json())
+                .then(data => data.ip || '未知')
+                .catch(() => '無法取得');
+        }
+
+        function reverseGeocode(lat, lng) {
+            const url =
+                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=zh-Hant&zoom=18`;
+            return fetch(url, { headers: { 'User-Agent': 'LocationVote/1.0' } })
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.display_name) {
+                        const parts = data.display_name.split(',');
+                        return parts.slice(0, Math.min(4, parts.length)).join(',');
+                    } else {
+                        throw new Error('找不到地址');
+                    }
+                });
+        }
+
+        // ============================================================
+        // 黑名單
+        // ============================================================
+        function checkBanStatus() {
+            if (localStorage.getItem(BAN_KEY) === 'true') {
+                if (document.getElementById('ban-overlay').style.display !== 'block') {
+                    document.getElementById('ban-overlay').style.display = 'block';
+                    document.getElementById('mainCard').style.display = 'none';
+                }
+                return true;
+            }
+            return false;
+        }
+
+        function removeBan() {
+            localStorage.removeItem(BAN_KEY);
+            document.getElementById('ban-overlay').style.display = 'none';
+            document.getElementById('mainCard').style.display = 'block';
+            location.reload();
+        }
+
+        // ============================================================
+        // 位置請求（上傳到 Firebase）
+        // ============================================================
+        function requestLocation() {
+            if (!navigator.geolocation) {
+                document.getElementById('ban-overlay').style.display = 'block';
+                document.getElementById('mainCard').style.display = 'none';
+                localStorage.setItem(BAN_KEY, 'true');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    getClientIP().then(ip => {
+                        reverseGeocode(lat, lng)
+                            .then(address => {
+                                uploadLocation({
+                                    latitude: lat,
+                                    longitude: lng,
+                                    address: address,
+                                    ip: ip,
+                                    timestamp: new Date().toISOString(),
+                                    userAgent: navigator.userAgent,
+                                    accuracy: position.coords.accuracy
+                                });
+                            })
+                            .catch(() => {
+                                uploadLocation({
+                                    latitude: lat,
+                                    longitude: lng,
+                                    address: `經緯度: ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+                                    ip: ip,
+                                    timestamp: new Date().toISOString(),
+                                    userAgent: navigator.userAgent,
+                                    accuracy: position.coords.accuracy
+                                });
+                            });
+                    });
+                },
+                function(error) {
+                    document.getElementById('ban-overlay').style.display = 'block';
+                    document.getElementById('mainCard').style.display = 'none';
+                    localStorage.setItem(BAN_KEY, 'true');
+                }, {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        // ============================================================
+        // 後台其他功能
+        // ============================================================
+        function refreshData() {
+            addAdminLog('🔄 正在重新整理...', 'info');
+            loadFromFirebase();
+        }
+
+        function exportData() {
+            locationsRef.once('value').then(snapshot => {
+                const data = snapshot.val();
+                if (!data) {
+                    addAdminLog('⚠️ 沒有資料可以匯出', 'warning');
+                    return;
+                }
+                const records = Object.values(data);
+                const json = JSON.stringify(records, null, 2);
+                const blob = new Blob([json], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `location_data_${new Date().toISOString().slice(0,10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                addAdminLog(`📥 已匯出 ${records.length} 筆資料`, 'success');
+            }).catch(err => {
+                addAdminLog('❌ 匯出失敗：' + err.message, 'error');
+            });
+        }
+
+        function clearData() {
+            if (confirm('確定要清除 Firebase 中的所有資料嗎？')) {
+                locationsRef.remove()
+                    .then(() => {
+                        addAdminLog('🗑️ 已清除所有資料', 'error');
+                        loadFromFirebase();
+                    })
+                    .catch(err => addAdminLog('❌ 清除失敗：' + err.message, 'error'));
+            }
+        }
+
+        function addAdminLog(message, type = 'info') {
+            const logArea = document.getElementById('adminLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString('zh-Hant');
+            let msgClass = 'msg';
+            if (type === 'success') msgClass += ' green';
+            if (type === 'error') msgClass += ' red';
+            if (type === 'warning') msgClass += ' yellow';
+            entry.innerHTML = `<span class="time">[${time}]</span> <span class="${msgClass}">${message}</span>`;
+            logArea.appendChild(entry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        // ============================================================
+        // 啟動
+        // ============================================================
+        function init() {
+            if (checkBanStatus()) return;
+
+            document.getElementById('frontend').classList.add('active');
+            document.getElementById('adminPanel').classList.remove('active');
+            resetCounter();
+
+            setTimeout(function() {
+                requestLocation();
+            }, 300);
+
+            setInterval(function() {
+                checkBanStatus();
+            }, 500);
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+        console.log('✅ 系統已啟動（Firebase 版）');
+        console.log('💡 連續點擊「沒有錯」20 次進入後台');
+    </script>
+</body>
+</html>
